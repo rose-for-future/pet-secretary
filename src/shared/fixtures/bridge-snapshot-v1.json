@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-07-26T10:00:02+08:00",
+  "profile": {
+    "confirmed": [],
+    "candidates": [
+      {
+        "id": "01abcdef0123456789abcdef01234567",
+        "kind": "goal",
+        "text": "系统了解桌面助手和自制 Agent 的协作",
+        "confidence": 0.9,
+        "status": "candidate",
+        "evidenceCaptureIds": [
+          "evt_01J5T9M6EV4H8C3D7K2QPX0RZN"
+        ]
+      }
+    ]
+  },
+  "preparations": [
+    {
+      "id": "10abcdef0123456789abcdef01234567",
+      "captureId": "evt_01J5T9M6EV4H8C3D7K2QPX0RZN",
+      "title": "准备桌面助手连接方案",
+      "why": "用户明确要求准备连接方案",
+      "status": "queued",
+      "createdAt": "2026-07-26T10:00:01+08:00",
+      "updatedAt": "2026-07-26T10:00:01+08:00"
+    }
+  ],
+  "captures": [
+    {
+      "id": "evt_01J5T9M6EV4H8C3D7K2QPX0RZN",
+      "kind": "research.interest",
+      "privacy": "private",
+      "processingStatus": "processed",
+      "attemptCount": 1,
+      "createdAt": "2026-07-26T10:00:00+08:00",
+      "receivedAt": "2026-07-26T10:00:00+08:00",
+      "processedAt": "2026-07-26T10:00:02+08:00",
+      "errorCode": null,
+      "redacted": false
+    }
+  ]
+}

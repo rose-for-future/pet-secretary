@@ -21,7 +21,7 @@ body {
   align-items: center;
   justify-content: space-between;
 }
-#add-toggle {
+#add-toggle, #agent-toggle {
   -webkit-app-region: no-drag;
   background: rgba(255, 255, 255, 0.6);
   color: #4a5562;
@@ -34,6 +34,8 @@ body {
   border-radius: 6px;
 }
 #add-toggle:hover { background: #fff; }
+.title-actions { display: flex; gap: 5px; -webkit-app-region: no-drag; }
+#agent-toggle { width: auto; padding: 0 8px; font-size: 11px; }
 #quick-add {
   -webkit-app-region: no-drag;
   padding: 8px 10px;
@@ -43,12 +45,20 @@ body {
   flex: none;
   border-bottom: 1px solid #e2e6ea;
 }
-#main-view, #detail-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#main-view, #detail-view, #agent-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 form, .row, input, button, ul, li { -webkit-app-region: no-drag; }
 #add-form { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; flex: none; }
 .row { display: flex; gap: 6px; align-items: center; }
 input[type="text"], input[type="number"], #f-when {
   border: 1px solid #ddd; border-radius: 8px; padding: 6px 8px; font-size: 13px; flex: 1; background: #fff;
+}
+textarea, select {
+  -webkit-app-region: no-drag;
+  border: 1px solid #d8dde2;
+  border-radius: 8px;
+  background: #fff;
+  color: #222;
+  font: inherit;
 }
 #f-when { cursor: pointer; }
 input[type="number"] { width: 56px; flex: none; }
@@ -98,5 +108,33 @@ button:hover { background: #59636f; }
 .detail-actions button { background: #eee; color: #333; }
 .detail-actions button.primary { background: #6b7785; color: #fff; }
 .detail-actions button:hover { filter: brightness(0.95); }
+/* Agent collaboration */
+#agent-view { padding: 8px 10px 14px; gap: 10px; overflow-y: auto; user-select: text; }
+.agent-toolbar { display: flex; justify-content: space-between; flex: none; }
+.agent-toolbar button { background: #eee; color: #333; }
+.agent-status {
+  padding: 7px 9px; border-radius: 8px; background: #f1f3f5;
+  color: #59636f; font-size: 12px; line-height: 1.45;
+}
+.agent-status.ok { background: #e8f6ee; color: #267447; }
+.agent-status.warn { background: #fff3d8; color: #8a5c00; }
+.agent-status.error { background: #fdebea; color: #a33a32; }
+.agent-compose { display: flex; flex-direction: column; gap: 6px; }
+.agent-compose label, #agent-view h3 { font-size: 12px; font-weight: 650; color: #4a5562; }
+#agent-content { min-height: 86px; padding: 8px; resize: vertical; font-size: 13px; line-height: 1.5; }
+#agent-privacy { padding: 6px 8px; flex: 1; }
+#agent-submit { flex: none; }
+#agent-view section { display: flex; flex-direction: column; gap: 5px; }
+.agent-list { display: flex; flex-direction: column; gap: 5px; }
+.agent-empty { color: #9aa1a9; font-size: 12px; padding: 4px 2px; }
+.agent-card {
+  padding: 7px 8px; border: 1px solid #e4e7ea; border-radius: 8px;
+  background: #fafbfc; font-size: 12px; line-height: 1.45;
+}
+.agent-card-title { color: #333; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-card-meta { margin-top: 3px; color: #8a929b; font-size: 11px; }
+.agent-card-actions { display: flex; gap: 5px; margin-top: 6px; }
+.agent-card-actions button { padding: 4px 8px; font-size: 11px; background: #e8ebee; color: #333; }
+.agent-card-actions button.primary { background: #6b7785; color: #fff; }
 /* flatpickr tweaks for small window */
 .flatpickr-calendar { font-size: 12px; }

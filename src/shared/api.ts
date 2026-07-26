@@ -1,4 +1,10 @@
 import type { Task, RecurRule, PetSkin } from './types'
+import type {
+  AgentBridgeSnapshot,
+  AgentCapture,
+  AgentCaptureReceipt,
+  AgentPreparation,
+} from './agent-bridge'
 
 export interface ChatMessage {
   role: 'user' | 'assistant'
@@ -20,7 +26,22 @@ export interface ReminderPayload {
   note?: string
 }
 
+export interface AgentMemoryApi {
+  capture(capture: AgentCapture): Promise<AgentCaptureReceipt>
+  flush(): Promise<{ pending: number }>
+  snapshot(): Promise<AgentBridgeSnapshot>
+  reviewCandidate(
+    candidateId: string,
+    decision: 'promote' | 'reject',
+  ): Promise<AgentBridgeSnapshot>
+  updatePreparation(
+    preparationId: string,
+    status: 'prepared' | 'dismissed',
+  ): Promise<AgentPreparation>
+}
+
 export interface Api {
+  agent: AgentMemoryApi
   listTasks(): Promise<Task[]>
   addTask(input: AddTaskInput): Promise<Task>
   quickAdd(payload: { title: string; when?: string }): Promise<Task | null>
