@@ -3,6 +3,17 @@ import type { Api, AddTaskInput, ReminderPayload } from '../shared/api'
 import type { Task, PetSkin } from '../shared/types'
 
 const api: Api = {
+  agent: {
+    capture: (capture) => ipcRenderer.invoke('agent:capture', capture),
+    flush: () => ipcRenderer.invoke('agent:flush'),
+    snapshot: () => ipcRenderer.invoke('agent:snapshot'),
+    reviewCandidate: (candidateId, decision) => (
+      ipcRenderer.invoke('agent:review-candidate', candidateId, decision)
+    ),
+    updatePreparation: (preparationId, status) => (
+      ipcRenderer.invoke('agent:update-preparation', preparationId, status)
+    ),
+  },
   listTasks: (): Promise<Task[]> => ipcRenderer.invoke('tasks:list'),
   addTask: (input: AddTaskInput): Promise<Task> => ipcRenderer.invoke('tasks:add', input),
   quickAdd: (payload: { title: string; when?: string }): Promise<Task | null> => ipcRenderer.invoke('tasks:quickAdd', payload),

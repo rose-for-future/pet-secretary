@@ -15,6 +15,9 @@ import { handleTool, buildAddInput, formatTodoList, formatMemory, type ToolCtx }
 import { claimsCompletion } from '../shared/reply-guard'
 import { needsBrain } from '../shared/route'
 import { networkHint } from '../shared/error-hint'
+import { AgentOutbox } from './agent-outbox'
+import { AgentBridge } from './agent-bridge'
+import { registerAgentIpc } from './agent-ipc'
 
 // stdout/stderr 的读端被关掉时（以管道方式后台启动、父进程退出、打包后无终端等），一次 console.log
 // 写失败会抛 EPIPE；在回调里没人接就变成 uncaughtException 崩掉主进程。给两个流挂兜底：写日志失败就静默忽略。
@@ -479,6 +482,14 @@ app.whenReady().then(async () => {
   })
 
   registerIpc()
+  const agentOutbox = new AgentOutbox(app.getPath('userData'))
+  const agentBridge = new AgentBridge({
+    baseUrl: process.env['AGENT_BRIDGE_URL']
+      ?? 'http://127.0.0.1:8765/api/v1/bridge',
+    outbox: agentOutbox,
+  })
+  registerAgentIpc(ipcMain, agentBridge)
+  void agentBridge.flush()
   createWindow()
   createPetWindow()
   createTray()

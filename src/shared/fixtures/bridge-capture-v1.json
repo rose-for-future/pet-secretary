@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "evt_01J5T9M6EV4H8C3D7K2QPX0RZN",
+  "kind": "research.interest",
+  "source": "desktop-assistant",
+  "content": "我最近想系统了解桌面助手和自制 Agent 的协作，并准备一份连接方案。",
+  "createdAt": "2026-07-26T10:00:00+08:00",
+  "tags": [
+    "agent",
+    "desktop"
+  ],
+  "privacy": "private",
+  "trace": {
+    "origin": "manual-paste",
+    "excerpt": "桌面助手和自制 Agent 的协作"
+  }
+}

@@ -7,8 +7,11 @@
   </head>
   <body>
     <div id="titlebar">
-      <span>待办清单</span>
-      <button id="add-toggle" title="加一条待办">＋</button>
+      <span id="title-label">待办清单</span>
+      <div class="title-actions">
+        <button id="agent-toggle" title="与 Agent 协作">Agent</button>
+        <button id="add-toggle" title="加一条待办">＋</button>
+      </div>
     </div>
 
     <div id="main-view">
@@ -31,8 +34,47 @@
       <div class="detail-actions">
         <button id="d-complete" class="primary">完成</button>
         <button id="d-snooze">推迟</button>
+        <button id="d-agent">交给 Agent</button>
         <button id="d-delete">删除</button>
       </div>
+    </div>
+
+    <div id="agent-view" class="hidden">
+      <div class="agent-toolbar">
+        <button id="agent-back">‹ 返回</button>
+        <button id="agent-refresh">刷新 / 重试</button>
+      </div>
+      <p id="agent-status" class="agent-status">尚未连接 Agent</p>
+
+      <section class="agent-compose">
+        <label for="agent-content">明确选择要交给 Agent 的内容</label>
+        <textarea id="agent-content" maxlength="16000" placeholder="粘贴一条希望 Agent 记住、分析或准备的内容…"></textarea>
+        <div class="row">
+          <select id="agent-privacy" aria-label="隐私级别">
+            <option value="private">仅自己</option>
+            <option value="work">工作内容</option>
+            <option value="shareable">可分享</option>
+          </select>
+          <button id="agent-submit" class="primary">安全提交</button>
+        </div>
+      </section>
+
+      <section>
+        <h3>待确认记忆</h3>
+        <div id="agent-candidates" class="agent-list"></div>
+      </section>
+      <section>
+        <h3>已确认记忆</h3>
+        <div id="agent-confirmed" class="agent-list"></div>
+      </section>
+      <section>
+        <h3>准备队列</h3>
+        <div id="agent-preparations" class="agent-list"></div>
+      </section>
+      <section>
+        <h3>最近提交</h3>
+        <div id="agent-captures" class="agent-list"></div>
+      </section>
     </div>
 
     <script type="module" src="./note.ts"></script>
