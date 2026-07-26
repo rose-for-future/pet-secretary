@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Api, AddTaskInput, ReminderPayload } from '../shared/api'
-import type { Task } from '../shared/types'
+import type { Task, PetSkin } from '../shared/types'
 
 const api: Api = {
   listTasks: (): Promise<Task[]> => ipcRenderer.invoke('tasks:list'),
@@ -31,6 +31,7 @@ const api: Api = {
   onVoiceError: (cb: (msg: string) => void): void => { ipcRenderer.on('voice:error', (_e, m: string) => cb(m)) },
   onNoteRefresh: (cb: () => void): void => { ipcRenderer.on('note:refresh', () => cb()) },
   onPetLook: (cb: (frame: number) => void): void => { ipcRenderer.on('pet:look', (_e, frame: number) => cb(frame)) },
+  onPetSkin: (cb: (skin: PetSkin) => void): void => { ipcRenderer.on('pet:skin', (_e, skin: PetSkin) => cb(skin)) },
   onPetSpeak: (cb: (text: string) => void): void => { ipcRenderer.on('pet:speak', (_e, text: string) => cb(text)) }
 }
 

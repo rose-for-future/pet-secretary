@@ -6,7 +6,7 @@ import { handleTool, formatTodoList, type ToolCtx } from './tool-handler'
 import { TaskService } from './task-service'
 import type { Task, MemoryItem, Settings } from '../shared/types'
 
-const settings: Settings = { defaultLeadMinutes: 0, snoozeMinutes: 10, soundEnabled: true, muted: false, omniVoice: 'Sunny' }
+const settings: Settings = { defaultLeadMinutes: 0, snoozeMinutes: 10, soundEnabled: true, muted: false, omniVoice: 'Sunny', petSkin: 'cat' }
 const NOW = Date.UTC(2026, 5, 20, 2, 0, 0) // 2026-06-20 10:00 CST
 
 function mk(tasks: Task[] = [], memories: MemoryItem[] = []): { ctx: ToolCtx; service: TaskService; memories: MemoryItem[] } {

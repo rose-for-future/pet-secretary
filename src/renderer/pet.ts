@@ -1,4 +1,6 @@
 import type { Api, ReminderPayload } from '../shared/api'
+import { PET_SKINS } from '../shared/pet-skins'
+import type { PetSkin } from '../shared/types'
 
 declare global {
   interface Window {
@@ -34,12 +36,31 @@ for (let i = 0; i < HEAD_COUNT; i++) {
   img.src = `${HEAD_BASE}${pad(i)}.png`
   headFrames.push(img)
 }
+const dogAsset = PET_SKINS.dog
+const dogSrc = dogAsset.kind === 'gif' ? dogAsset.src : `${dogAsset.base}${pad(0)}.png`
 cat.src = frames[0].src
 
 // 跟随鼠标：主进程按鼠标方向推来目标头部帧号（-1=不跟随）。
 let lookTarget = -1
 let curHead = 0
 api.onPetLook((f) => { lookTarget = f })
+let petSkin: PetSkin = 'cat'
+
+function applyPetSkin(nextSkin: PetSkin): void {
+  if (nextSkin === petSkin) return
+  cat.classList.add('pet-switching')
+  window.setTimeout(() => {
+    petSkin = nextSkin
+    lookTarget = -1
+    frame = 0
+    cat.alt = nextSkin === 'dog' ? 'dog' : 'cat'
+    cat.src = nextSkin === 'dog' ? dogSrc : frames[0].src
+    cat.classList.remove('pet-switching')
+    cat.classList.add('pet-switched')
+    window.setTimeout(() => cat.classList.remove('pet-switched'), 240)
+  }, 140)
+}
+api.onPetSkin((skin) => applyPetSkin(skin))
 
 // 在 192 帧的环上从 cur 朝 target 走最短路径，每次最多 step 帧 → 转头平滑不突跳。
 function stepToward(cur: number, target: number, step: number): number {
@@ -51,7 +72,9 @@ function stepToward(cur: number, target: number, step: number): number {
 
 let frame = 0
 setInterval(() => {
-  if (lookTarget >= 0 && lookTarget < HEAD_COUNT) {
+  if (petSkin === 'dog') {
+    return
+  } else if (lookTarget >= 0 && lookTarget < HEAD_COUNT) {
     curHead = stepToward(curHead, lookTarget, 6)
     cat.src = headFrames[curHead].src
   } else {

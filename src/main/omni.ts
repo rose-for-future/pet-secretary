@@ -97,7 +97,8 @@ export class OmniSession {
               instructions: buildInstructions(),
               input_audio_transcription: { model: 'paraformer-realtime-v2' },
               // create_response:false → 服务器只做听写、不自动抢答；由上层(文字大脑判完)再决定让猫说什么。
-              turn_detection: { type: 'server_vad', threshold: 0.5, silence_duration_ms: 300, create_response: false }
+              // silence 500ms：太短(如 300)会把说话中途的正常停顿/换气误判成"说完了"、半句被切走处理。
+              turn_detection: { type: 'server_vad', threshold: 0.5, silence_duration_ms: 500, create_response: false }
             }
           })
         )

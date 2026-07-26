@@ -7,28 +7,36 @@ import { Store } from './store'
 import { TaskService } from './task-service'
 import { ReminderEngine } from './reminder-engine'
 import type { AddTaskInput, ReminderPayload } from '../shared/api'
-import type { Task, MemoryItem, RecurRule, Settings } from '../shared/types'
+import type { Task, MemoryItem, RecurRule, Settings, PetSkin } from '../shared/types'
 import { OmniSession } from './omni'
 import { think } from './brain'
 import { prewarm } from './doh'
 import { handleTool, buildAddInput, formatTodoList, formatMemory, type ToolCtx } from './tool-handler'
 import { claimsCompletion } from '../shared/reply-guard'
 import { needsBrain } from '../shared/route'
+import { networkHint } from '../shared/error-hint'
 
 // stdout/stderr 的读端被关掉时（以管道方式后台启动、父进程退出、打包后无终端等），一次 console.log
 // 写失败会抛 EPIPE；在回调里没人接就变成 uncaughtException 崩掉主进程。给两个流挂兜底：写日志失败就静默忽略。
 process.stdout.on('error', () => { /* 忽略 EPIPE 等写日志失败，绝不让日志搞崩 app */ })
 process.stderr.on('error', () => { /* 同上 */ })
 
-// 1x1 透明 PNG，仅占位；Windows 后续需替换为真实托盘图标
+// 退出竞态兜底：窗口销毁后仍在排队的定时器/IPC 回调可能访问已销毁对象，抛
+// "Object has been destroyed"。没有处理器时 Electron 会为每次未捕获异常弹一个原生报错框
+// （退出瞬间 80ms 跟随定时器多跳几次，就会连弹好几下）。这里兜底记录、绝不再弹框。
+process.on('uncaughtException', (err) => { console.error('[uncaught]', err) })
+process.on('unhandledRejection', (reason) => { console.error('[unhandledRejection]', reason) })
+
+// 托盘图标：用 idle 帧缩放成的小猫脸（44x44，菜单栏可见）
 const TRAY_ICON_DATA_URL =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  'data:image/png;base64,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'
 
 let mainWindow: BrowserWindow | null = null
 let petWindow: BrowserWindow | null = null
 let petDragging = false // 渲染层正在拖动猫 → 暂停跟随转头
 let lookTimer: ReturnType<typeof setInterval> | null = null
 let tray: Tray | null = null
+let quitting = false // 退出流程已开始：让跟随定时器立刻收手，别再碰正在销毁的窗口
 
 const store = new Store(app.getPath('userData'))
 let service: TaskService
@@ -122,7 +130,9 @@ async function handleUserUtterance(transcript: string): Promise<void> {
     if (convo.length > CONVO_MAX) convo = convo.slice(-CONVO_MAX)
   } catch (e) {
     console.error('[brain] error', e)
-    omniSession?.say('呜，网络好像不太顺，刚才那条没弄成，再说一次试试喵？')
+    const hint = networkHint(e)
+    petWindow?.webContents.send('cat:text', hint) // 文字气泡：断网时语音多半也出不了声，先保证看得见
+    omniSession?.say(hint)                         // 万一只是大脑这一跳挂了、Omni 还活着，也念出来
   }
 }
 
@@ -147,10 +157,12 @@ function createWindow(): void {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
+  // 窗口销毁后把引用清空，避免别处 mainWindow?.webContents 命中已销毁对象抛错。
+  mainWindow.on('closed', () => { mainWindow = null })
 }
 
 function createTray(): void {
-  const icon = nativeImage.createFromDataURL(TRAY_ICON_DATA_URL)
+  const icon = nativeImage.createFromDataURL(TRAY_ICON_DATA_URL).resize({ width: 18, height: 18 })
   tray = new Tray(icon)
   if (process.platform === 'darwin') tray.setTitle('喵')
   tray.setToolTip('宠物秘书')
@@ -192,7 +204,7 @@ async function restartVoiceForVoiceChange(): Promise<void> {
     await fresh.start()
   } catch (e) {
     if (omniSession === fresh) omniSession = null
-    petWindow?.webContents.send('voice:error', (e as Error).message)
+    petWindow?.webContents.send('voice:error', networkHint(e))
   }
   old.close()
 }
@@ -205,6 +217,13 @@ async function changeVoice(voice: string): Promise<void> {
   const live = !!omniSession
   petWindow?.webContents.send('cat:text', `音色换成 ${voice} 啦喵～${live ? '' : '下次说话生效'}`)
   await restartVoiceForVoiceChange()
+}
+
+async function changePetSkin(skin: PetSkin): Promise<void> {
+  currentSettings = { ...currentSettings, petSkin: skin }
+  await store.saveSettings(currentSettings)
+  petWindow?.webContents.send('pet:skin', skin)
+  petWindow?.webContents.send('pet:bubble', skin === 'dog' ? '换成小狗啦～' : '换回小猫啦～')
 }
 
 function createPetWindow(): void {
@@ -235,6 +254,14 @@ function createPetWindow(): void {
   } else {
     petWindow.loadFile(join(__dirname, '../renderer/pet.html'))
   }
+  petWindow.webContents.on('did-finish-load', () => {
+    petWindow?.webContents.send('pet:skin', currentSettings.petSkin)
+  })
+  // 桌宠窗销毁：清引用 + 停掉跟随定时器，杜绝定时器继续访问已销毁窗口。
+  petWindow.on('closed', () => {
+    petWindow = null
+    if (lookTimer) { clearInterval(lookTimer); lookTimer = null }
+  })
   petWindow.webContents.on('context-menu', () => {
     Menu.buildFromTemplate([
       { label: '查看待办清单', click: () => {
@@ -243,6 +270,10 @@ function createPetWindow(): void {
         else { mainWindow.show(); mainWindow.focus(); mainWindow.webContents.send('note:refresh') }
       } },
       { type: 'checkbox', label: '跟随鼠标看', checked: followEnabled, click: (item) => { followEnabled = item.checked } },
+      { label: '形象', submenu: [
+        { type: 'radio', label: '小猫', checked: currentSettings.petSkin === 'cat', click: () => { void changePetSkin('cat') } },
+        { type: 'radio', label: '小狗', checked: currentSettings.petSkin === 'dog', click: () => { void changePetSkin('dog') } }
+      ] },
       { label: '音色', submenu: OMNI_VOICES.map((v) => ({
         type: 'radio' as const,
         label: v.label,
@@ -271,7 +302,7 @@ let mouseIgnored = true // 当前覆盖窗是否处于穿透态（避免重复�
 
 // 按全局光标切换覆盖窗穿透点击（不依赖 forward 的 mousemove —— 那在 macOS 不可靠）。
 function updateMouseCapture(p: { x: number; y: number }): void {
-  if (!petWindow) return
+  if (!petWindow || petWindow.isDestroyed()) return
   let want: boolean
   if (petDragging) {
     want = true // 拖动中始终可点，别中途丢失捕获
@@ -290,7 +321,7 @@ function updateMouseCapture(p: { x: number; y: number }): void {
 function startLookTracking(): void {
   if (lookTimer) return
   lookTimer = setInterval(() => {
-    if (!petWindow) return
+    if (quitting || !petWindow || petWindow.isDestroyed()) return
     const p = screen.getCursorScreenPoint()
     updateMouseCapture(p) // 先按全局光标切换穿透点击（不受下面跟随/拖动早退影响）
     if (petDragging) return // 拖动中不转头（穿透已在上面保证为"可点"）
@@ -348,7 +379,7 @@ function fireReminder(taskTitle: string, note: string | undefined, payload: Remi
   } catch (e) { console.error('[reminder] 系统通知失败', e) }
 }
 
-let currentSettings: Settings = { defaultLeadMinutes: 10, snoozeMinutes: 10, soundEnabled: true, muted: false, omniVoice: 'Sunny' }
+let currentSettings: Settings = { defaultLeadMinutes: 10, snoozeMinutes: 10, soundEnabled: true, muted: false, omniVoice: 'Sunny', petSkin: 'cat' }
 let omniSession: OmniSession | null = null
 
 function registerIpc(): void {
@@ -408,7 +439,7 @@ ipcMain.on('pet:say', (_e, text: string) => {
       await omniSession.start()
     } catch (e) {
       omniSession = null
-      petWindow?.webContents.send('voice:error', (e as Error).message)
+      petWindow?.webContents.send('voice:error', networkHint(e))
     }
   })
   ipcMain.on('voice:pcm', (_e, pcm: ArrayBuffer) => omniSession?.appendAudio(Buffer.from(pcm)))
@@ -456,6 +487,15 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+// 退出一开始就收手：停掉 80ms 跟随定时器、关掉语音会话，避免窗口销毁后定时器/回调
+// 再去访问已销毁窗口（这正是退出时连弹多个报错框的根因）。
+app.on('before-quit', () => {
+  quitting = true
+  if (lookTimer) { clearInterval(lookTimer); lookTimer = null }
+  try { omniSession?.close() } catch { /* 关会话失败不该挡住退出 */ }
+  omniSession = null
 })
 
 app.on('window-all-closed', () => {

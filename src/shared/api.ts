@@ -1,4 +1,4 @@
-import type { Task, RecurRule } from './types'
+import type { Task, RecurRule, PetSkin } from './types'
 
 export interface ChatMessage {
   role: 'user' | 'assistant'
@@ -49,6 +49,8 @@ export interface Api {
   onNoteRefresh(cb: () => void): void
   /** 主进程按鼠标方向推来的头部帧号（0..191）；-1 表示不跟随、回到待机动画。 */
   onPetLook(cb: (frame: number) => void): void
+  /** 主进程通知桌宠切换当前形象。 */
+  onPetSkin(cb: (skin: PetSkin) => void): void
   /** 非 macOS 兜底：主进程让渲染层用浏览器 TTS 念一段话。 */
   onPetSpeak(cb: (text: string) => void): void
 }

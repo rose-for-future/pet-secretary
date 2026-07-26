@@ -36,6 +36,8 @@ export interface MemoryItem {
   createdAt: string
 }
 
+export type PetSkin = 'cat' | 'dog'
+
 // P1 仅用到这几项，后续阶段再扩展
 export interface Settings {
   defaultLeadMinutes: number
@@ -44,6 +46,8 @@ export interface Settings {
   muted: boolean
   /** Omni 语音对话音色（右键猫切换，见 persona.OMNI_VOICES）。 */
   omniVoice: string
+  /** 轻量桌宠形象切换：cat=原猫序列帧，dog=狗序列帧。 */
+  petSkin: PetSkin
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -51,5 +55,6 @@ export const DEFAULT_SETTINGS: Settings = {
   snoozeMinutes: 10,
   soundEnabled: true,
   muted: false,
-  omniVoice: 'Sunny'
+  omniVoice: 'Sunny',
+  petSkin: 'cat'
 }

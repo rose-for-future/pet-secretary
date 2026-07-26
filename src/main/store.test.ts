@@ -63,7 +63,27 @@ describe('Store', () => {
     const s = new Store(dir)
     const def = await s.loadSettings()
     expect(def.defaultLeadMinutes).toBe(0)
-    await s.saveSettings({ defaultLeadMinutes: 20, snoozeMinutes: 5, soundEnabled: false, muted: true, omniVoice: 'Ethan' })
-    expect(await s.loadSettings()).toEqual({ defaultLeadMinutes: 20, snoozeMinutes: 5, soundEnabled: false, muted: true, omniVoice: 'Ethan' })
+    expect(def.petSkin).toBe('cat')
+    await s.saveSettings({ defaultLeadMinutes: 20, snoozeMinutes: 5, soundEnabled: false, muted: true, omniVoice: 'Ethan', petSkin: 'dog' })
+    expect(await s.loadSettings()).toEqual({ defaultLeadMinutes: 20, snoozeMinutes: 5, soundEnabled: false, muted: true, omniVoice: 'Ethan', petSkin: 'dog' })
+  })
+
+  test('loadSettings 会给旧设置文件补齐新增字段', async () => {
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({
+      defaultLeadMinutes: 20,
+      snoozeMinutes: 5,
+      soundEnabled: false,
+      muted: true,
+      omniVoice: 'Ethan'
+    }), 'utf8')
+    const s = new Store(dir)
+    expect(await s.loadSettings()).toEqual({
+      defaultLeadMinutes: 20,
+      snoozeMinutes: 5,
+      soundEnabled: false,
+      muted: true,
+      omniVoice: 'Ethan',
+      petSkin: 'cat'
+    })
   })
 })

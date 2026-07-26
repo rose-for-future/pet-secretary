@@ -23,7 +23,7 @@ export class Store {
     await this.writeJsonAtomic(this.memoriesPath(), memories)
   }
   async loadSettings(): Promise<Settings> {
-    return this.readJson<Settings>(this.settingsPath(), DEFAULT_SETTINGS)
+    return { ...DEFAULT_SETTINGS, ...await this.readJson<Partial<Settings>>(this.settingsPath(), DEFAULT_SETTINGS) }
   }
   async saveSettings(settings: Settings): Promise<void> {
     await this.writeJsonAtomic(this.settingsPath(), settings)

@@ -1,0 +1,44 @@
+appId: com.lixudong.petsecretary
+productName: 喵秘书
+copyright: © 2026 lixudong
+
+directories:
+  buildResources: build
+  output: dist
+
+# 只把运行时真正需要的东西打进 App，排除源码、测试素材、录屏等大文件。
+# 全是 "!" 否定规则 = 默认包含所有文件后再剔除这些；生产依赖(node_modules)由
+# electron-builder 自动按 package.json 的 dependencies 解析，devDependencies 不会被打进去。
+files:
+  - '!**/.git/**'
+  - '!**/.DS_Store'
+  - '!{study,docs,assets,pet-cutout-gif,.githooks}/**'
+  - '!src/**'
+  - '!*.{md,mp4,gif,log}'
+  - '!electron.vite.config.ts'
+  - '!{tsconfig.json,vitest.config.ts,vitest.eval.config.ts,package-lock.json,electron-builder.yml}'
+
+asar: true
+npmRebuild: false
+
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch: arm64
+    - target: zip
+      arch: arm64
+  # 本地自用：不申请 Apple 开发者签名，做 ad-hoc 签名即可在本机运行
+  identity: null
+
+dmg:
+  artifactName: ${productName}-${version}-arm64.${ext}
+
+# Windows 配置保留（需在 Windows 上或装 wine 才能产出 .exe；当前 mac 不会触发）
+win:
+  target:
+    - nsis
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
