@@ -184,3 +184,52 @@ test('snapshot rejects an invalid response contract', async () => {
     retryable: false,
   } satisfies Partial<AgentBridgeClientError>)
 })
+
+test('context posts a bounded JSON request and validates the response', async () => {
+  const fetchImpl = vi.fn(
+    async (_url: URL | RequestInfo, init?: RequestInit) => {
+      expect(init?.method).toBe('POST')
+      expect(JSON.parse(String(init?.body))).toEqual({
+        query: '',
+        maxBytes: 4096,
+      })
+      return snapshotResponse({
+        schemaVersion: 1,
+        updatedAt: '2026-07-27T02:00:00.000Z',
+        memory: '用户喜欢简洁回答',
+      })
+    },
+  )
+  const bridge = new AgentBridge({
+    baseUrl: 'http://127.0.0.1:8765/api/v1/bridge',
+    outbox: new AgentOutbox(dir),
+    fetchImpl,
+  })
+
+  await expect(bridge.context()).resolves.toEqual({
+    schemaVersion: 1,
+    updatedAt: '2026-07-27T02:00:00.000Z',
+    memory: '用户喜欢简洁回答',
+  })
+  expect(fetchImpl).toHaveBeenCalledWith(
+    'http://127.0.0.1:8765/api/v1/bridge/context',
+    expect.any(Object),
+  )
+})
+
+test('context rejects an invalid response contract', async () => {
+  const bridge = new AgentBridge({
+    baseUrl: 'http://127.0.0.1:8765/api/v1/bridge',
+    outbox: new AgentOutbox(dir),
+    fetchImpl: vi.fn(async () => snapshotResponse({
+      schemaVersion: 1,
+      updatedAt: '2026-07-27T02:00:00.000Z',
+      memory: 42,
+    })),
+  })
+
+  await expect(bridge.context()).rejects.toMatchObject({
+    code: 'INVALID_RESPONSE',
+    retryable: false,
+  } satisfies Partial<AgentBridgeClientError>)
+})

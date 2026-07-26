@@ -4,9 +4,11 @@ import {
   AgentCapture,
   AgentCaptureReceipt,
   AgentPreparation,
+  AgentRuntimeContext,
   isAgentBridgeSnapshot,
   isAgentCaptureReceipt,
   isAgentPreparation,
+  isAgentRuntimeContext,
 } from '../shared/agent-bridge'
 import { AgentOutbox, AgentOutboxItem } from './agent-outbox'
 
@@ -114,6 +116,24 @@ export class AgentBridge {
       throw new AgentBridgeClientError(
         'INVALID_RESPONSE',
         'Agent snapshot did not match schema version 1',
+        false,
+      )
+    }
+    return value
+  }
+
+  async context(
+    query = '',
+    maxBytes = 4096,
+  ): Promise<AgentRuntimeContext> {
+    const value = await this.requestJson('/context', {
+      method: 'POST',
+      body: JSON.stringify({ query, maxBytes }),
+    })
+    if (!isAgentRuntimeContext(value)) {
+      throw new AgentBridgeClientError(
+        'INVALID_RESPONSE',
+        'Agent context did not match schema version 1',
         false,
       )
     }

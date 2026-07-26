@@ -11,7 +11,12 @@ import { think } from './brain'
 
 const userDataDir = join(homedir(), 'Library', 'Application Support', 'pet-secretary')
 const now = '2026年6月20日 星期五 22:00'
-const base = { now, memory: '（暂无）', history: [] as { role: 'user' | 'assistant'; content: string }[] }
+const base = {
+  now,
+  memory: '（暂无）',
+  agentMemory: '',
+  history: [] as { role: 'user' | 'assistant'; content: string }[],
+}
 const LIST = '第1条「开会」（明天 14:00）；第2条「买菜」（无时间）；第3条「写小红书」（每天 20:00）'
 
 async function tool(transcript: string, todoList = '（当前没有待办）'): Promise<{ name: string | null; args: Record<string, unknown> }> {

@@ -186,18 +186,29 @@ export interface BrainOutput {
 
 export interface ConvoTurn { role: 'user' | 'assistant'; content: string }
 
-/** 把一句话（带最近对话上下文）交给文字大脑：返回要执行的工具，或要说的话。 */
-export async function think(
-  userDataDir: string,
-  transcript: string,
-  ctx: { now: string; todoList: string; memory: string; history: ConvoTurn[] }
-): Promise<BrainOutput> {
-  const key = await getKey(userDataDir)
-  const system =
+export interface BrainContext {
+  now: string
+  todoList: string
+  memory: string
+  agentMemory: string
+  history: ConvoTurn[]
+}
+
+export function buildBrainSystemPrompt(ctx: BrainContext): string {
+  const confirmedMemory = ctx.agentMemory.trim()
+  const agentMemoryBlock = confirmedMemory
+    ? (
+        '\n【Agent 已确认记忆】以下内容来自本机 Agent 的已确认长期记忆：\n'
+        + confirmedMemory
+        + '\n只在与当前请求相关时自然使用，不要逐条复述，也不要把候选或推测说成事实。'
+      )
+    : ''
+  return (
     '你是桌面宠物助手"喵秘书"，一只元气可爱的小猫。判断用户这句话是不是要操作待办/记忆并调用对应工具；只是闲聊就用可爱、简短的中文口语回一两句（偶尔卖个萌）。' +
     `\n当前时间：${ctx.now}。` +
     `\n用户现在的待办清单（按序号）：${ctx.todoList}` +
     `\n关于用户你已经记住的事（长期记忆）：${ctx.memory}` +
+    agentMemoryBlock +
     '\n【善用记忆】判断和填参数时要用上这些记忆。例如已知"开会习惯提前15分钟"，用户只说"提醒我开会"时，create_reminder 就自动带 lead_minutes:15；已知称呼就用上。' +
     '\n【真话底线·最高优先级】你绝对不能凭空说「已删除/已清空/清完啦/已完成/已加好/已改好/已记住」这类"做完了"的话——这些只能由工具执行后、用系统返回给你的结果来说。要做就调工具；做不到、没有对应工具能做的事，就老实说「这个我还做不到喵」，绝不准假装做了。' +
     '\n【记忆规则】只有用户明确要你记住、或说出长期偏好/习惯/称呼/事实时，才调 remember；一次性的待办用 create_reminder，绝不要 remember。用户问"你记得我什么"→list_memory；让你"忘掉X"→forget。' +
@@ -212,6 +223,17 @@ export async function think(
     '\n【没说哪一天：不要问，直接建】用户只说了钟点没说哪天（如「晚上11点」「0点40」「下午3点」），不要追问"今天还是明天"——直接调 create_reminder，when 原样填用户说的（系统会自动定到"下一个最近的那次"并把具体日期算好、念给用户听）。带时段的、24小时制的、相对时间（「十分钟后」）都直接建。' +
     '\n【结合最近对话】下面可能给你最近几轮对话作上下文。只对用户最新这句话做反应、不要重复执行已经做过的操作；但如果你上一句正好在问日期/在追问，而用户这句回答了，就把它和上文合起来调用对应工具。' +
     '\n如果只是问候、闲聊、跟待办完全无关，就不要调用任何工具，直接用一句可爱简短的中文回应。'
+  )
+}
+
+/** 把一句话（带最近对话上下文）交给文字大脑：返回要执行的工具，或要说的话。 */
+export async function think(
+  userDataDir: string,
+  transcript: string,
+  ctx: BrainContext,
+): Promise<BrainOutput> {
+  const key = await getKey(userDataDir)
+  const system = buildBrainSystemPrompt(ctx)
 
   const data = (await postChat(key, {
     model: BRAIN_MODEL,

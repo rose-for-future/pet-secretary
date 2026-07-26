@@ -1,5 +1,6 @@
 export type AgentCaptureKind =
   | 'conversation.note'
+  | 'conversation.turn'
   | 'conversation.decision'
   | 'research.interest'
   | 'task.intent'
@@ -23,7 +24,7 @@ export interface AgentCapture {
   tags: string[]
   privacy: AgentPrivacy
   trace: {
-    origin: 'manual-paste' | 'task-detail'
+    origin: 'manual-paste' | 'task-detail' | 'voice-turn'
     excerpt: string
     desktopTaskId?: string
   }
@@ -88,8 +89,15 @@ export interface AgentBridgeError {
   retryable: boolean
 }
 
+export interface AgentRuntimeContext {
+  schemaVersion: 1
+  updatedAt: string
+  memory: string
+}
+
 const kinds = new Set<AgentCaptureKind>([
   'conversation.note',
+  'conversation.turn',
   'conversation.decision',
   'research.interest',
   'task.intent',
@@ -168,8 +176,12 @@ export function isAgentCapture(value: unknown): value is AgentCapture {
   ) return false
   const trace = value.trace
   if (!exactKeys(trace, ['origin', 'excerpt'], ['desktopTaskId'])) return false
-  return (
-    (trace.origin === 'manual-paste' || trace.origin === 'task-detail')
+  const commonTraceIsValid = (
+    (
+      trace.origin === 'manual-paste'
+      || trace.origin === 'task-detail'
+      || trace.origin === 'voice-turn'
+    )
     && typeof trace.excerpt === 'string'
     && trace.excerpt.length >= 1
     && trace.excerpt.length <= 200
@@ -183,9 +195,28 @@ export function isAgentCapture(value: unknown): value is AgentCapture {
       )
     )
   )
+  if (!commonTraceIsValid) return false
+  if (value.kind === 'conversation.turn') {
+    if (trace.origin !== 'voice-turn') return false
+    let turn: unknown
+    try {
+      turn = JSON.parse(value.content)
+    } catch {
+      return false
+    }
+    return (
+      isRecord(turn)
+      && exactKeys(turn, ['userText', 'assistantText'])
+      && typeof turn.userText === 'string'
+      && turn.userText.trim().length > 0
+      && typeof turn.assistantText === 'string'
+      && turn.assistantText.trim().length > 0
+    )
+  }
+  return trace.origin !== 'voice-turn'
 }
 
-interface CaptureBuilderDeps {
+export interface CaptureBuilderDeps {
   uuid(): string
   now(): Date
 }
@@ -219,6 +250,51 @@ export function buildAgentCapture(
     throw new Error('Invalid Agent capture content')
   }
   return capture
+}
+
+export function buildVoiceTurnCapture(
+  userText: string,
+  assistantText: string,
+  deps: CaptureBuilderDeps = {
+    uuid: () => globalThis.crypto.randomUUID(),
+    now: () => new Date(),
+  },
+): AgentCapture {
+  const turn = {
+    userText: userText.trim(),
+    assistantText: assistantText.trim(),
+  }
+  const content = JSON.stringify(turn)
+  const capture: AgentCapture = {
+    schemaVersion: 1,
+    id: `evt_${deps.uuid().replaceAll('-', '')}`,
+    kind: 'conversation.turn',
+    source: 'desktop-assistant',
+    content,
+    createdAt: deps.now().toISOString(),
+    tags: ['voice', 'automatic'],
+    privacy: 'private',
+    trace: {
+      origin: 'voice-turn',
+      excerpt: content.slice(0, 200),
+    },
+  }
+  if (!isAgentCapture(capture)) {
+    throw new Error('Invalid Agent voice turn')
+  }
+  return capture
+}
+
+export function isAgentRuntimeContext(
+  value: unknown,
+): value is AgentRuntimeContext {
+  return (
+    isRecord(value)
+    && exactKeys(value, ['schemaVersion', 'updatedAt', 'memory'])
+    && value.schemaVersion === 1
+    && isIsoDate(value.updatedAt)
+    && typeof value.memory === 'string'
+  )
 }
 
 function isProfileFact(value: unknown): value is AgentProfileFact {

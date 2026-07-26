@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import {
   buildAgentCapture,
+  buildVoiceTurnCapture,
   isAgentBridgeSnapshot,
   isAgentCapture,
+  isAgentRuntimeContext,
 } from './agent-bridge'
 import captureFixture from './fixtures/bridge-capture-v1.json'
 import snapshotFixture from './fixtures/bridge-snapshot-v1.json'
@@ -59,6 +61,58 @@ describe('agent bridge capture contract', () => {
     expect(capture.createdAt).toBe('2026-07-26T02:00:00.000Z')
     expect(isAgentCapture(capture)).toBe(true)
   })
+
+  test('builds a strict automatic voice-turn capture', () => {
+    const capture = buildVoiceTurnCapture(
+      ' 我喜欢简洁回答 ',
+      ' 好，我会说短一点。 ',
+      {
+        uuid: () => '12345678-1234-1234-1234-123456789abc',
+        now: () => new Date('2026-07-27T02:00:00.000Z'),
+      },
+    )
+
+    expect(capture.kind).toBe('conversation.turn')
+    expect(capture.trace.origin).toBe('voice-turn')
+    expect(capture.tags).toEqual(['voice', 'automatic'])
+    expect(JSON.parse(capture.content)).toEqual({
+      userText: '我喜欢简洁回答',
+      assistantText: '好，我会说短一点。',
+    })
+    expect(isAgentCapture(capture)).toBe(true)
+  })
+
+  test('voice-turn contract rejects malformed or mismatched payloads', () => {
+    const capture = buildVoiceTurnCapture('用户文本', '助手文本', {
+      uuid: () => '12345678-1234-1234-1234-123456789abc',
+      now: () => new Date('2026-07-27T02:00:00.000Z'),
+    })
+
+    expect(isAgentCapture({
+      ...capture,
+      content: JSON.stringify({ userText: '缺少助手' }),
+    })).toBe(false)
+    expect(isAgentCapture({
+      ...capture,
+      trace: { ...capture.trace, origin: 'manual-paste' },
+    })).toBe(false)
+    expect(() => buildVoiceTurnCapture(' ', '助手文本')).toThrow(
+      'Invalid Agent voice turn',
+    )
+  })
+})
+
+test('runtime context guard is exact and bounded to the v1 shape', () => {
+  const context = {
+    schemaVersion: 1,
+    updatedAt: '2026-07-27T02:00:00.000Z',
+    memory: '用户喜欢简洁回答',
+  }
+
+  expect(isAgentRuntimeContext(context)).toBe(true)
+  expect(isAgentRuntimeContext({ ...context, schemaVersion: 2 })).toBe(false)
+  expect(isAgentRuntimeContext({ ...context, extra: true })).toBe(false)
+  expect(isAgentRuntimeContext({ ...context, memory: 1 })).toBe(false)
 })
 
 test('snapshot guard validates nested status enums', () => {

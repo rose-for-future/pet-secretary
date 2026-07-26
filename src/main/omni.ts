@@ -12,12 +12,21 @@ const INPUT_AUDIO_FORMAT = 'pcm16'               // 备选: 'pcm'
 const HOST = 'dashscope.aliyuncs.com'
 const WS_PATH = `/api-ws/v1/realtime?model=${MODEL}`
 
-function buildInstructions(): string {
+export function buildOmniInstructions(memoryContext = ''): string {
   const now = new Date().toLocaleString('zh-CN', { dateStyle: 'full', timeStyle: 'short' })
+  const confirmedMemory = memoryContext.trim()
+  const memoryBlock = confirmedMemory
+    ? (
+        '\n【Agent 已确认记忆】以下内容来自本机 Agent 的已确认长期记忆：\n'
+        + confirmedMemory
+        + '\n只在与当前对话相关时自然使用，不要逐条复述，也不要把它说成刚刚才知道。'
+      )
+    : ''
   // Omni 只负责"听 + 说 + 卖萌"。增删查待办由系统(文字大脑)处理后，把要说的话交给你照念。
   return (
     '你是一只元气活泼的小猫咪桌面助手，名字叫"喵秘书"。说话简短、可爱、有活力，偶尔卖个萌。用中文口语，一两句话，自然亲切。' +
     `\n当前时间：${now}。` +
+    memoryBlock +
     '\n关于待办：用户让你记/删/查待办这类事，系统会在后台处理，并把你该说的话直接给你，你照着可爱地说出来即可，不要自己编时间或编待办内容。其他闲聊就自然地陪用户聊。'
   )
 }
@@ -54,7 +63,11 @@ export class OmniSession {
   private pendingResponse: (() => void) | null = null
   private responseTimer: ReturnType<typeof setTimeout> | null = null
   private cancelling = false // 打断后到 response.done 之间，丢弃这条已取消回话的剩余音频
-  constructor(private userDataDir: string, private cb: OmniCallbacks) {}
+  constructor(
+    private userDataDir: string,
+    private cb: OmniCallbacks,
+    private memoryContext = '',
+  ) {}
 
   async start(): Promise<void> {
     const key = await getKey(this.userDataDir)
@@ -94,7 +107,7 @@ export class OmniSession {
               voice: getPersona().omniVoice,
               input_audio_format: INPUT_AUDIO_FORMAT,
               output_audio_format: 'pcm16',
-              instructions: buildInstructions(),
+              instructions: buildOmniInstructions(this.memoryContext),
               input_audio_transcription: { model: 'paraformer-realtime-v2' },
               // create_response:false → 服务器只做听写、不自动抢答；由上层(文字大脑判完)再决定让猫说什么。
               // silence 500ms：太短(如 300)会把说话中途的正常停顿/换气误判成"说完了"、半句被切走处理。

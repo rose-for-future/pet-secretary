@@ -18,6 +18,8 @@ import { networkHint } from '../shared/error-hint'
 import { AgentOutbox } from './agent-outbox'
 import { AgentBridge } from './agent-bridge'
 import { registerAgentIpc } from './agent-ipc'
+import { AgentMemoryContext } from './agent-memory-context'
+import { VoiceTurnMemory } from './voice-turn-memory'
 
 // stdout/stderr 的读端被关掉时（以管道方式后台启动、父进程退出、打包后无终端等），一次 console.log
 // 写失败会抛 EPIPE；在回调里没人接就变成 uncaughtException 崩掉主进程。给两个流挂兜底：写日志失败就静默忽略。
@@ -45,6 +47,9 @@ const store = new Store(app.getPath('userData'))
 let service: TaskService
 let engine: ReminderEngine
 let memories: MemoryItem[] = [] // 关于用户的长期记忆（偏好/事实/习惯）
+let agentBridge: AgentBridge
+let agentMemoryContext: AgentMemoryContext
+let voiceTurnMemory: VoiceTurnMemory
 
 // 串行化持久化：避免并发 saveTasks 争用同一 .tmp 文件导致写坏或抛未捕获异常。
 // 链上每段都带 .catch，故返回的 Promise 永不 reject —— await 与 void 调用都安全。
@@ -96,6 +101,7 @@ async function handleUserUtterance(transcript: string): Promise<void> {
   // 含任务/记忆/时间信号、或正等澄清回答的，才走大脑（慢但能可靠执行）。
   if (!needsBrain(text) && !awaitingFollowup) {
     console.log('[route]', text, '-> 闲聊(端到端)')
+    voiceTurnMemory.begin(text)
     sess.respondNatural()
     return
   }
@@ -107,6 +113,7 @@ async function handleUserUtterance(transcript: string): Promise<void> {
       now,
       todoList: formatTodoList(service, tz),
       memory: formatMemory(memories),
+      agentMemory: agentMemoryContext.current(),
       history: convo.slice()
     })
     console.log('[latency] brain.think', Date.now() - t0, 'ms')
@@ -125,6 +132,7 @@ async function handleUserUtterance(transcript: string): Promise<void> {
         console.log('[brain]', text, '-> chat/反问')
       }
     }
+    voiceTurnMemory.begin(text)
     sess.say(spoken)
     // 这句若是反问/澄清（含「？」），置位 → 下一句强制回大脑接上多轮；否则清掉、恢复正常路由。
     awaitingFollowup = spoken.includes('？') || spoken.includes('?')
@@ -188,18 +196,27 @@ function createTray(): void {
 function newOmniSession(): OmniSession {
   return new OmniSession(app.getPath('userData'), {
     onAudio: (b64) => petWindow?.webContents.send('cat:audio', b64),
-    onCatText: (t) => petWindow?.webContents.send('cat:text', t),
-    onInterrupt: () => petWindow?.webContents.send('cat:stop-audio'),
+    onCatText: (t) => {
+      petWindow?.webContents.send('cat:text', t)
+      void voiceTurnMemory.complete(t).catch((error) => {
+        console.error('[agent-memory] capture failed', error)
+      })
+    },
+    onInterrupt: () => {
+      voiceTurnMemory.interrupt()
+      petWindow?.webContents.send('cat:stop-audio')
+    },
     onError: (m) => petWindow?.webContents.send('voice:error', m),
     // 主驱动：每说完一句，交给文字大脑判断/执行，再让猫说出真实结果。
     onUserText: (transcript) => { void handleUserUtterance(transcript) }
-  })
+  }, agentMemoryContext.current())
 }
 
 // 对话中换音色：Omni 音色在连接时锁定，故用新音色热重连一次。麦克风不停（在渲染端），
 // 新会话会缓存 pre-roll 音频直到连上，几乎无缝；新声从下一句猫说话起生效。
 async function restartVoiceForVoiceChange(): Promise<void> {
   if (!omniSession) return // 没在对话：不重连，下次点猫说话自然用新音色
+  voiceTurnMemory.interrupt()
   const old = omniSession
   const fresh = newOmniSession()
   omniSession = fresh // 立刻接管，新进来的 PCM 走它（未连上时自动缓存）
@@ -439,6 +456,7 @@ ipcMain.on('pet:say', (_e, text: string) => {
       convo = [] // 新会话清空对话历史
       awaitingFollowup = false
       omniSession = newOmniSession()
+      void agentMemoryContext.refresh()
       await omniSession.start()
     } catch (e) {
       omniSession = null
@@ -446,7 +464,12 @@ ipcMain.on('pet:say', (_e, text: string) => {
     }
   })
   ipcMain.on('voice:pcm', (_e, pcm: ArrayBuffer) => omniSession?.appendAudio(Buffer.from(pcm)))
-  ipcMain.on('voice:stop', () => { omniSession?.close(); omniSession = null })
+  ipcMain.on('voice:stop', () => {
+    voiceTurnMemory.interrupt()
+    omniSession?.close()
+    omniSession = null
+    void agentMemoryContext.refresh()
+  })
 }
 
 app.whenReady().then(async () => {
@@ -483,13 +506,22 @@ app.whenReady().then(async () => {
 
   registerIpc()
   const agentOutbox = new AgentOutbox(app.getPath('userData'))
-  const agentBridge = new AgentBridge({
+  agentBridge = new AgentBridge({
     baseUrl: process.env['AGENT_BRIDGE_URL']
       ?? 'http://127.0.0.1:8765/api/v1/bridge',
     outbox: agentOutbox,
   })
+  agentMemoryContext = new AgentMemoryContext(() => agentBridge.context())
+  voiceTurnMemory = new VoiceTurnMemory(
+    async (capture) => agentBridge.capture(capture),
+    {
+      uuid: () => randomUUID(),
+      now: () => new Date(),
+    },
+  )
   registerAgentIpc(ipcMain, agentBridge)
   void agentBridge.flush()
+  void agentMemoryContext.refresh()
   createWindow()
   createPetWindow()
   createTray()
